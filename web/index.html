@@ -18,12 +18,28 @@
   <main class="wrap">
     <nav aria-label="Разделы">
       <button data-tab="work" aria-pressed="true">Сценарий</button>
+      <button data-tab="sources" aria-pressed="false">Источники</button>
       <button data-tab="history" aria-pressed="false">Журнал</button>
       <button data-tab="diagnostics" aria-pressed="false">Диагностика</button>
     </nav>
     <div id="warning" role="alert" hidden><span id="error"></span> <button id="refresh">Обновить экран</button></div>
     <div id="waiting" role="status">Загружаем состояние…</div>
     <div id="workspace" hidden>
+      <section id="sources" hidden>
+        <div class="hero">
+          <div>
+            <div class="eyebrow">Р-05 · Локальный каталог DEMO</div>
+            <h1>Проверка источников</h1>
+            <p>Две вымышленные ссылки. Статус библиографии и поддержку тезиса проверяем отдельно.</p>
+            <div class="controls">
+              <button class="primary" id="check-sources">Сверить ссылки</button>
+              <button id="fail-sources">Имитировать сбой каталога</button>
+            </div>
+            <p id="source-status" role="status"></p>
+          </div>
+        </div>
+        <div id="references"></div>
+      </section>
       <section id="work">
         <div class="hero">
           <div class="inside">

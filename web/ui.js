@@ -2,6 +2,7 @@
 const $ = id => document.getElementById(id);
 let session, resource, current, busy = false, report, lastSync;
 const operations = {
+  check_sources:"Сверка ссылок", sources_offline:"Проверка при сбое каталога",
   export:"Подготовить выгрузку",
   start:"Начало сценария", reset:"Начать заново", denied:"Отказ в доступе или действии",
   ai_offline:"Отключить имитатор", ai_mock:"Включить имитатор", ai_invalid:"Неверный формат",
@@ -53,6 +54,46 @@ function tab(id) {
     $(button.dataset.tab).hidden = !active;
   }
 }
+function drawSources(items) {
+  const bibliography = {
+    mismatch:"Есть расхождение", matched:"Подтверждена в DEMO",
+    offline:"Сервис недоступен", missing:"Запись не найдена"
+  };
+  const support = {
+    unchecked:"Не проверено", full_text_unavailable:"Полный текст недоступен"
+  };
+  function citation(info) {
+    return "«" + info.title + "» · " + info.author + " · " + info.journal + " · " + info.year;
+  }
+  $("source-status").textContent = items.length ?
+    "Последняя сверка · " + date(items[0].checked_at) : "Сверка ещё не запускалась.";
+  $("references").replaceChildren(...items.map(item => {
+    const card = node("article", "");
+    card.className = "panel";
+    card.dataset.case = item.code;
+    card.append(node("div", item.code + " · " + item.doi), node("h2", item.claim));
+    const bib = node("strong", "Библиография · " + bibliography[item.bibliography]);
+    bib.className = item.bibliography === "matched" ? "match" : "caution";
+    const detail = node("div", "");
+    detail.className = "basis";
+    detail.append(node("strong", "Поддержка тезиса · " + support[item.support]),
+                  node("p", item.reason));
+    const list = node("dl", "");
+    function row(label, value) {
+      const pair = node("div", "");
+      pair.append(node("dt", label), node("dd", value));
+      list.append(pair);
+    }
+    row("В ссылке", citation(item.expected));
+    if (item.found) row("В каталоге", citation(item.found));
+    if (item.abstract) row(item.section, item.abstract);
+    row("Страница", item.page === null ? "Не установлена" : String(item.page));
+    card.append(bib, detail, list, node("small", item.source));
+    return card;
+  }));
+}
+$("check-sources").onclick = () => change("check_sources");
+$("fail-sources").onclick = () => change("sources_offline");
 function draw(data) {
   current = data;
   const {meta, view, ai, audit} = data;
@@ -64,6 +105,7 @@ function draw(data) {
       build:"Сборка " + meta.build, updated:"Изменено " + date(data.updated)
   })) $(id).textContent = value;
   lessonDrawing(view);
+  drawSources(data.sources || []);
   $("ai").value = ai.mode;
   $("status").classList.toggle("fault", ai.mode !== "mock");
   pairs("stats", view.stats, "span", "strong");
@@ -165,7 +207,7 @@ function change(action) {
     const data = await request(resource, {action},
       {"If-Match":'"'+current.rev+'"', "Idempotency-Key":crypto.randomUUID()});
     draw(data);
-    if (!action.startsWith("ai_")) $("heading").focus({preventScroll:false});
+    if (!action.startsWith("ai_") && !$("work").hidden) $("heading").focus({preventScroll:false});
   });
 }
 $("ai").onchange = e => change("ai_" + e.target.value);

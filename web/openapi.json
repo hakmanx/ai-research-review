@@ -1,8 +1,8 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "G1.04 · Локальные сценарии DEMO",
-    "version": "0.1.0-demo.4",
+    "title": "G1.06 · Локальные сценарии DEMO",
+    "version": "0.1.0-demo.6",
     "description": "Только синтетические данные. У каждого экземпляра один модуль, одна назначенная роль и один общий синтетический объект. Используйте адрес из поля resource при получении сеанса. Другие маршруты скрыты. Предметные методы §7.2 ещё не реализованы. Открывайте через точный адрес стенда. Для запросов с Origin требуется тот же источник. Sec-Fetch-Site, если есть, допускает same-origin или none. Ответы не кэшируются. Только application/json в UTF-8. Один Content-Length, от 1 до 1024 байт, без Transfer-Encoding."
   },
   "servers": [
@@ -32,7 +32,7 @@
                 },
                 "example": {
                   "module": "review",
-                  "build": "0.1.0-demo.4"
+                  "build": "0.1.0-demo.6"
                 }
               }
             }
@@ -544,7 +544,7 @@
           "action": {
             "type": "string",
             "pattern": "^[a-z][a-z0-9_]{0,39}$",
-            "description": "Код из view.actions или одна из общих операций reset, ai_mock, ai_offline, ai_budget, ai_invalid, ai_unknown."
+            "description": "Код из view.actions или одна из общих операций check_sources, sources_offline, reset, ai_mock, ai_offline, ai_budget, ai_invalid, ai_unknown."
           }
         }
       },
@@ -631,6 +631,13 @@
                 "minimum": 0
               }
             }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceCheck"
+            },
+            "maxItems": 2
           }
         }
       },
@@ -905,6 +912,123 @@
             "format": "uuid"
           }
         }
+      },
+      "ReferenceMetadata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "author",
+          "journal",
+          "year"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "journal": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer"
+          }
+        }
+      },
+      "SourceCheck": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "doi",
+          "claim",
+          "expected",
+          "found",
+          "bibliography",
+          "support",
+          "differences",
+          "reason",
+          "source",
+          "abstract",
+          "section",
+          "page",
+          "checked_at"
+        ],
+        "properties": {
+          "code": {
+            "enum": [
+              "R01",
+              "R02"
+            ]
+          },
+          "doi": {
+            "type": "string"
+          },
+          "claim": {
+            "type": "string"
+          },
+          "expected": {
+            "$ref": "#/components/schemas/ReferenceMetadata"
+          },
+          "found": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceMetadata"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bibliography": {
+            "enum": [
+              "matched",
+              "mismatch",
+              "offline",
+              "missing"
+            ]
+          },
+          "support": {
+            "enum": [
+              "unchecked",
+              "full_text_unavailable"
+            ]
+          },
+          "differences": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reason": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "pattern": "^mock://catalog/"
+          },
+          "abstract": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "section": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "page": {
+            "type": "null"
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
       }
     },
     "responses": {
@@ -1038,7 +1162,7 @@
                 "color": "#155f8d",
                 "pale": "#dcefff",
                 "intro": "Проследите путь от исходной таблицы до вывода и проверьте размерность результата.",
-                "build": "0.1.0-demo.4"
+                "build": "0.1.0-demo.6"
               },
               "view": {
                 "heading": "Энергия за четыре часа",
