@@ -90,3 +90,13 @@ select{display:block;margin:6px 0 12px;width:100%}
 #delivery{margin-top:20px}
 #delivery button,#deliveries article{margin:10px 0}
 #deliveries code{overflow-wrap:anywhere}
+
+#references{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px}
+#references h2{margin:8px 0 14px}
+#references article>div:first-child,#references small,#source-status{color:var(--muted);font-size:.88rem}
+#references .match{color:#12654e}
+#references .caution{color:#884210}
+.basis{padding:14px;margin:12px 0;border-left:4px solid #ad5f10;background:#fff3e6;border-radius:6px}
+.basis p{margin-top:5px}
+@media(max-width:820px){#references{grid-template-columns:1fr}}
+@media(max-width:590px){nav{display:grid;grid-template-columns:1fr 1fr}}
