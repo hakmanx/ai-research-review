@@ -171,6 +171,7 @@ class Store:
         return dict(retention=retention.status(db), id=row["id"], rev=row["rev"], updated=row["updated"],
                     created=row["created"], meta=META, view=view, audit=audit,
                     sources=state.get("sources", []),
+                    revisions=domain.revision_view(state),
                     ai=suggestion(view, row["mode"]), trace_id=audit[0]["trace_id"] if audit else None)
 
     def change(self, db, body, headers, trace):
@@ -198,7 +199,22 @@ class Store:
             raise Problem(409, "stale", "Данные изменились. Обновите экран и сравните.")
         state, mode = json.loads(row["body"]), row["mode"]
         rule = None
-        if action in ("check_sources", "sources_offline"):
+        if action == "compare_editions":
+            if state["ambiguous"] or state["source_hash"] != domain.SOURCE_HASH:
+                raise Problem(422, "step", "Сначала сверьте исходную версию и знак степени.")
+            state["comparison"] = domain.compare_editions()
+            rule = "Р-06 · " + " · ".join(
+                item["id"] + " " + item["status"] for item in state["comparison"])
+        elif action in ("accept_r002", "accept_r003"):
+            finding_id = "R-" + action[-3:]
+            if not any(item["id"] == finding_id for item in state.get("comparison", [])):
+                raise Problem(422, "step", "Сначала сравните редакции.")
+            decisions = state.setdefault("review_decisions", {})
+            if finding_id in decisions:
+                raise Problem(422, "step", "Решение уже записано.")
+            decisions[finding_id] = "accept"
+            rule = "Р-06 · " + finding_id + " · замечание принято профессором"
+        elif action in ("check_sources", "sources_offline"):
             state["sources"] = domain.check_sources(action == "sources_offline", utc())
             # Only fixture IDs and bounded rule explanations enter the audit.
             rule = "Р-05 v1 · " + " · ".join(
@@ -212,6 +228,8 @@ class Store:
                 raise Problem(422, "step", "Этот шаг сейчас недоступен.")
             try:
                 domain.apply(state, action)
+                if action == "ocr_fault":
+                    state.pop("comparison", None)
             except ValueError:
                 raise Problem(422, "step", "Проверьте последовательность действий.") from None
         db.execute("UPDATE record SET body=?, rev=rev+1, mode=?, updated=? WHERE scope=?",
