@@ -2,6 +2,7 @@
 const $ = id => document.getElementById(id);
 let session, resource, current, busy = false, report, lastSync;
 const operations = {
+  compare_editions:"Сравнение редакций", accept_r002:"Принято R-002", accept_r003:"Принято R-003",
   check_sources:"Сверка ссылок", sources_offline:"Проверка при сбое каталога",
   export:"Подготовить выгрузку",
   start:"Начало сценария", reset:"Начать заново", denied:"Отказ в доступе или действии",
@@ -94,6 +95,42 @@ function drawSources(items) {
 }
 $("check-sources").onclick = () => change("check_sources");
 $("fail-sources").onclick = () => change("sources_offline");
+$("compare").onclick = () => change("compare_editions");
+function drawRevisions(rows) {
+  const labels = {fixed:"Исправлено", remains:"Осталось", partial:"Частично",
+                  unmatched:"Невозможно сопоставить"};
+  $("comparison").replaceChildren(...rows.map(row => {
+    const card = node("article", "");
+    card.className = "panel";
+    card.dataset.finding = row.id;
+    const title = node("h2", row.id);
+    const status = node("span", labels[row.status]);
+    status.className = row.status;
+    title.append(status);
+    const pair = node("div", "");
+    pair.className = "excerpts";
+    for (const [edition, index, text] of [["v1", row.old_paragraph, row.before],
+                                          ["v2", row.new_paragraph, row.after]]) {
+      const block = node("div", "");
+      block.append(node("small", edition + (index ? " · Выводы, абзац " + index : "")),
+                   node("p", text || "Нужна ручная сверка"));
+      pair.append(block);
+    }
+    const decision = node("div", "");
+    decision.className = "decision";
+    decision.append(node("span", "Решение профессора · " + row.decision));
+    if (row.id === "R-001" && row.decision === "Ожидается") {
+      decision.append(node("small", "Решение доступно в разделе «Сценарий»"));
+    } else if (row.id !== "R-001" && row.decision === "Ожидается") {
+      const button = node("button", "Принять " + row.id);
+      button.onclick = () => change("accept_r" + row.id.slice(2));
+      decision.append(button);
+    }
+    card.append(title, pair, node("strong", row.reason),
+                node("p", row.evidence + " · " + row.calculation), decision);
+    return card;
+  }));
+}
 function draw(data) {
   current = data;
   const {meta, view, ai, audit} = data;
@@ -106,6 +143,7 @@ function draw(data) {
   })) $(id).textContent = value;
   lessonDrawing(view);
   drawSources(data.sources || []);
+  drawRevisions(data.revisions || []);
   $("ai").value = ai.mode;
   $("status").classList.toggle("fault", ai.mode !== "mock");
   pairs("stats", view.stats, "span", "strong");

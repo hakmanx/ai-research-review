@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 from decimal import Decimal
 from typing import NamedTuple
 
@@ -259,3 +260,82 @@ def check_reference(citation, catalog):
 def check_sources(offline, checked_at):
     catalog = None if offline else CATALOG
     return [dict(check_reference(ref, catalog), checked_at=checked_at) for ref in CITATIONS]
+
+
+# Р-06. The two excerpts share the same synthetic table. Only v1 has finding IDs.
+class Finding(NamedTuple):
+    key: str
+    paragraph: int
+    subject: str
+    row: Row
+
+
+FINDINGS = (
+    Finding("R-001", 1, "Энергия в основном режиме составила", MAIN),
+    Finding("R-002", 2, "При простое энергия составила", IDLE),
+    Finding("R-003", 3, "При малой нагрузке энергия составила", LOW),
+)
+FIRST = (
+    original()[-1][1],
+    "При простое энергия составила 1 МВт·ч.",
+    "При малой нагрузке энергия составила 8 МВт.",
+    "Период наблюдения одинаков для всех режимов.",
+)
+SECOND = (
+    "Энергия в основном режиме составила 10 МВт·ч.",
+    FIRST[3],
+    "При малой нагрузке энергия составила 0,8 МВт.",
+    FIRST[1],
+)
+
+
+def check_passage(finding, text):
+    match = re.fullmatch(re.escape(finding.subject) + r" (\d+(?:[,.]\d+)?) (МВт(?:·ч)?)\.", text)
+    if not match:
+        return None
+    value, unit = match.groups()
+    row = finding.row._replace(claimed=value.replace(",", "."), unit=unit)
+    result = calculate(row)
+    errors = []
+    if not result["number_ok"]:
+        errors.append("число")
+    if not result["unit_ok"]:
+        errors.append("единица")
+    return errors
+
+
+def compare_editions(paragraphs=SECOND):
+    results = []
+    for finding in FINDINGS:
+        old = FIRST[finding.paragraph - 1]
+        old_errors = check_passage(finding, old)
+        matches = [(i, text) for i, text in enumerate(paragraphs, 1)
+                   if text.startswith(finding.subject + " ")]
+        item = dict(id=finding.key, before=old, old_paragraph=finding.paragraph,
+                    after=None, new_paragraph=None, status="unmatched",
+                    evidence=finding.row.ref, calculation=formula(finding.row, calculate(finding.row)),
+                    reason="Нет однозначного соответствия в разделе «Выводы».")
+        results.append(item)
+        if len(matches) != 1:
+            continue
+        index, text = matches[0]
+        errors = check_passage(finding, text)
+        if errors is None:
+            item["reason"] = "Формат значения требует ручной сверки."
+            continue
+        item.update(new_paragraph=index, after=text)
+        if not errors:
+            item.update(status="fixed", reason="Число и единица совпадают с расчётом.")
+        elif set(errors) < set(old_errors):
+            item.update(status="partial", reason="Осталось исправить — " + ", ".join(errors) + ".")
+        else:
+            note = "Текст перенесён без правки. " if old == text and index != finding.paragraph else ""
+            item.update(status="remains", reason=note + "Расхождение — " + ", ".join(errors) + ".")
+    return results
+
+
+def revision_view(state):
+    decisions = state.get("review_decisions", {})
+    return [dict(item, decision=DECISIONS[state["decision"] if item["id"] == "R-001"
+                                         else decisions.get(item["id"], "pending")])
+            for item in state.get("comparison", [])]

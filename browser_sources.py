@@ -25,7 +25,8 @@ def service(root):
         make(root, "stop-demo")
 
 
-def exercise(root, screenshot=None):
+@contextmanager
+def local_browser(root):
     for path in ("module.json", "run.py", "engine.py", "retention.py", "outbox.py", "domain.py", "Makefile"):
         shutil.copyfile(BASE / path, root / path)
     shutil.copytree(BASE / "web", root / "web")
@@ -56,6 +57,14 @@ def exercise(root, screenshot=None):
             expect(page.locator("#waiting")).to_be_hidden()
             expect(page.locator("#warning")).to_be_hidden()
 
+        yield url, page, click
+        assert not errors, errors
+        print("Chromium", browser.version)
+        browser.close()
+
+
+def exercise(root, screenshot=None):
+    with local_browser(root) as (url, page, click):
         def check():
             first = page.locator('[data-case="R01"]')
             second = page.locator('[data-case="R02"]')
@@ -91,9 +100,7 @@ def exercise(root, screenshot=None):
             click("Источники")
             check()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-            assert not errors, errors
-            print("R01 R02 PASS", browser.version, "1180 / 360")
-        browser.close()
+    print("R01 R02 PASS 1180 / 360")
 
 
 if __name__ == "__main__":
