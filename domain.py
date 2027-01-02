@@ -192,3 +192,70 @@ def view(state):
                   f"Прогон {state['round']}. Допуск DEMO — большее из 0,005 и 0,1% от модуля пересчёта."])
     result["facts"] = facts
     return result
+
+
+# Р-05. Immutable fixtures of a local registry, with no DOI resolver or document fetch.
+class Metadata(NamedTuple):
+    title: str
+    author: str
+    journal: str
+    year: int
+
+
+class Citation(NamedTuple):
+    code: str
+    doi: str
+    expected: Metadata
+    claim: str
+
+
+CITATIONS = (
+    Citation("R01", " DOI:10.0000/DEMO-WIND ",
+             Metadata("Модель нагрева", "Группа А", "Учебные модели", 2030),
+             "При нагреве потери снизились вдвое."),
+    Citation("R02", "10.0000/demo-cells",
+             Metadata("Ресурс ячеек", "Группа Б", "Учебные модели", 2030),
+             "По данным таблицы доля исправных ячеек составила 87,4 %."),
+)
+CATALOG = {
+    "10.0000/demo-wind": (
+        Metadata("Модель ветра", "Группа В", "Учебные модели", 2029), None),
+    "10.0000/demo-cells": (
+        Metadata("Ресурс ячеек", "Группа Б", "Учебные модели", 2030),
+        "Сопоставлены две серии ячеек после испытаний."),
+}
+FIELD_NAMES = ("название", "автор", "издание", "год")
+
+
+def check_reference(citation, catalog):
+    """Compare bibliographic fields. This registry never supplies table evidence."""
+    doi = citation.doi.strip().casefold().removeprefix("doi:").strip()
+    entry = catalog.get(doi) if catalog is not None else None
+    metadata, abstract = entry or (None, None)
+    differences = []
+    support = "unchecked"
+    if catalog is None:
+        status, reason = "offline", "Каталог недоступен. Повторите сверку позже."
+    elif metadata is None:
+        status, reason = "missing", "В локальном каталоге нет записи для этого DOI."
+    else:
+        differences = [name for name, a, b in zip(FIELD_NAMES, citation.expected, metadata)
+                       if a != b]
+        if differences:
+            status = "mismatch"
+            reason = "Расходятся поля — " + ", ".join(differences) + "."
+        elif abstract:
+            status, support = "matched", "full_text_unavailable"
+            reason = "Доступна только аннотация. Таблица недоступна, число не проверено."
+        else:
+            status, reason = "matched", "Есть только метаданные. Тезис не проверен."
+    return dict(code=citation.code, doi=doi, claim=citation.claim,
+                expected=citation.expected._asdict(), found=metadata._asdict() if metadata else None,
+                bibliography=status, support=support, differences=differences, reason=reason,
+                source="mock://catalog/" + doi, abstract=abstract,
+                section="Аннотация" if abstract else None, page=None)
+
+
+def check_sources(offline, checked_at):
+    catalog = None if offline else CATALOG
+    return [dict(check_reference(ref, catalog), checked_at=checked_at) for ref in CITATIONS]
