@@ -168,11 +168,16 @@ class Store:
         view = domain.view(state)
         audit = [dict(x) for x in db.execute(
             "SELECT * FROM audit WHERE object=? ORDER BY seq DESC LIMIT 25", (MODULE + "/demo",))]
+        if "closed" in state:
+            ai = dict(mode="closed", label="Закрытый режим. ИИ и поиск отключены.", attempts=0,
+                      adapter=None, schema=1, tools=[], cost=0, tokens=0)
+        else:
+            ai = suggestion(view, row["mode"])
         return dict(retention=retention.status(db), id=row["id"], rev=row["rev"], updated=row["updated"],
                     created=row["created"], meta=META, view=view, audit=audit,
                     sources=state.get("sources", []),
                     revisions=domain.revision_view(state),
-                    ai=suggestion(view, row["mode"]), trace_id=audit[0]["trace_id"] if audit else None)
+                    ai=ai, trace_id=audit[0]["trace_id"] if audit else None)
 
     def change(self, db, body, headers, trace):
         if not isinstance(body, dict) or set(body) != {"action"}:
@@ -199,6 +204,8 @@ class Store:
             raise Problem(409, "stale", "Данные изменились. Обновите экран и сравните.")
         state, mode = json.loads(row["body"]), row["mode"]
         rule = None
+        if "closed" in state and action != "reset" and action not in dict(domain.actions(state)):
+            raise Problem(422, "step", "Действие недоступно в закрытом режиме.")
         if action == "compare_editions":
             if state["ambiguous"] or state["source_hash"] != domain.SOURCE_HASH:
                 raise Problem(422, "step", "Сначала сверьте исходную версию и знак степени.")
@@ -228,6 +235,8 @@ class Store:
                 raise Problem(422, "step", "Этот шаг сейчас недоступен.")
             try:
                 domain.apply(state, action)
+                if "closed" in state:
+                    rule = "Р-01 · R06 · DOCX v1 · без ИИ и поиска · " + state["closed"]
                 if action == "ocr_fault":
                     state.pop("comparison", None)
             except ValueError:

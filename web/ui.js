@@ -2,6 +2,8 @@
 const $ = id => document.getElementById(id);
 let session, resource, current, busy = false, report, lastSync;
 const operations = {
+  open_closed:"Закрытая проверка DOCX", annotate_copy:"Комментарий на копии",
+  show_original:"Сверка с оригиналом", show_copy:"Просмотр копии",
   compare_editions:"Сравнение редакций", accept_r002:"Принято R-002", accept_r003:"Принято R-003",
   check_sources:"Сверка ссылок", sources_offline:"Проверка при сбое каталога",
   export:"Подготовить выгрузку",
@@ -137,15 +139,20 @@ function draw(data) {
   document.title = meta.title + " · DEMO";
   document.body.dataset.module = meta.module;
   for (const [id, value] of Object.entries({
-      title: meta.title, role: meta.role, section: meta.section + "  /  " + meta.rule,
+      title: meta.title, role: meta.role, section: ai.mode === "closed" ? "Р-01 · R06 · DOCX" : meta.section + "  /  " + meta.rule,
       heading: view.heading, summary: view.summary, status: ai.label, note: ai.note || "",
       build:"Сборка " + meta.build, updated:"Изменено " + date(data.updated)
   })) $(id).textContent = value;
   lessonDrawing(view);
   drawSources(data.sources || []);
   drawRevisions(data.revisions || []);
+  const closed = ai.mode === "closed";
+  for (const el of document.querySelectorAll('#ai, label[for="ai"], [data-tab="revisions"], [data-tab="sources"]')) {
+    el.hidden = closed;
+  }
+  if (closed && (!$("sources").hidden || !$("revisions").hidden)) tab("work");
   $("ai").value = ai.mode;
-  $("status").classList.toggle("fault", ai.mode !== "mock");
+  $("status").classList.toggle("fault", !closed && ai.mode !== "mock");
   pairs("stats", view.stats, "span", "strong");
   pairs("facts", view.facts, "dt", "dd");
   $("evidence").replaceChildren(...view.evidence.map(id => node("span",id)));
