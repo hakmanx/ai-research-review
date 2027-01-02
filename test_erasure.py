@@ -25,7 +25,7 @@ class Erasure(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        for name in ("Makefile", "run.py", "engine.py", "retention.py", "outbox.py", "domain.py"):
+        for name in ("Makefile", "run.py", "engine.py", "retention.py", "outbox.py", "domain.py", "closed_review.py"):
             shutil.copyfile(BASE / name, self.root / name)
         shutil.copytree(BASE / "web", self.root / "web")
         with socket.socket() as probe:

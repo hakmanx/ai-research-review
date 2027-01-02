@@ -10,7 +10,7 @@ from browser_erasure import BASE, make
 
 
 def exercise(root):
-    for name in ("run.py", "Makefile", "domain.py", "retention.py", "outbox.py", "engine.py"):
+    for name in ("run.py", "Makefile", "domain.py", "closed_review.py", "retention.py", "outbox.py", "engine.py"):
         shutil.copyfile(BASE / name, root / name)
     shutil.copytree(BASE / "web", root / "web")
     meta = json.loads((BASE / "module.json").read_text())

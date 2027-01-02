@@ -6,6 +6,8 @@ import re
 from decimal import Decimal
 from typing import NamedTuple
 
+import closed_review
+
 
 class Row(NamedTuple):
     ref: str
@@ -90,8 +92,16 @@ DECISIONS = {
 
 
 def actions(state):
+    if "closed" in state:
+        if state.get("doc_hash") != hashlib.sha256(closed_review.ORIGINAL).hexdigest():
+            return []
+        if state["closed"] == "original":
+            return [["annotate_copy", "Добавить комментарий на копии"]]
+        if state["closed"] == "copy":
+            return [["show_original", "Сверить с оригиналом"]]
+        return [["show_copy", "Показать копию"]]
     if state["screen"] == "intro":
-        return [["start", "Проверить рукопись"]]
+        return [["start", "Проверить рукопись"], ["open_closed", "Закрытая проверка DOCX"]]
     if state["screen"] == "original":
         back = ["back", "Вернуться к замечанию"]
         return [["confirm_minus", "Подтвердить −1"], back] if state["ambiguous"] else [back]
@@ -112,7 +122,12 @@ def apply(state, action):
     if state["source_hash"] != SOURCE_HASH:
         raise ValueError("Изменилась версия фрагмента")
 
-    if action in ("start", "repeat", "ocr_fault", "confirm_minus"):
+    if action == "open_closed":
+        state["closed"] = "original"
+        state["doc_hash"] = closed_review.ORIGINAL_HASH
+    elif "closed" in state:
+        state["closed"] = "compared" if action == "show_original" else "copy"
+    elif action in ("start", "repeat", "ocr_fault", "confirm_minus"):
         if action in ("ocr_fault", "confirm_minus"):
             state["ambiguous"] = action == "ocr_fault"
         state["results"] = {
@@ -135,11 +150,24 @@ def formula(row, result):
 
 
 def view(state):
+    if "closed" in state:
+        if not actions(state):
+            return dict(heading="Исходная версия DOCX изменилась", summary="Начните проверку заново.",
+                        stats=[["Режим", "Закрытый"]], actions=[], facts=[], evidence=["docx-v1"])
+        copy = state["closed"] == "copy"
+        facts = closed_review.inspect(copy)
+        return {
+            "heading": "Копия с пометкой" if copy else "Оригинал DOCX · v1",
+            "summary": "Текст показан с учётом вставки и удаления. Прежние правки не приняты и не отклонены.",
+            "stats": [["Режим", "Закрытый"], ["Комментарии", "3" if copy else "2"], ["Правки", "2"]],
+            "facts": facts, "actions": actions(state),
+            "evidence": ["docx-v1", "K1", "K2"] + (["K3"] if copy else []),
+        }
     source = original()
     result = {
         "heading": "Энергия за четыре часа",
         "summary": "Сверьте вывод статьи с таблицей. Все три режима работы вымышлены.",
-        "stats": [["Версия", "v1"], ["Расчёты", "0 из 3"], ["Режим", "Закрытый"]],
+        "stats": [["Версия", "v1"], ["Расчёты", "0 из 3"], ["Режим", "Локальный"]],
         "facts": [source[1], source[-1], ["Метод", "E = P × t при постоянной мощности."]],
         "actions": actions(state),
         "evidence": [row.ref for row in ROWS] + ["r1-conclusion"],

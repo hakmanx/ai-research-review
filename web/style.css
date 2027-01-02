@@ -111,3 +111,4 @@ select{display:block;margin:6px 0 12px;width:100%}
 .excerpts small,.decision,#comparison article>p{color:var(--muted);font-size:.9rem}
 .decision{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
 @media(max-width:680px){.excerpts{grid-template-columns:1fr;gap:6px}#comparison article{padding:15px}}
+#ai[hidden]{display:none}

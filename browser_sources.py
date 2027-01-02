@@ -27,7 +27,7 @@ def service(root):
 
 @contextmanager
 def local_browser(root):
-    for path in ("module.json", "run.py", "engine.py", "retention.py", "outbox.py", "domain.py", "Makefile"):
+    for path in ("module.json", "run.py", "engine.py", "retention.py", "outbox.py", "domain.py", "closed_review.py", "Makefile"):
         shutil.copyfile(BASE / path, root / path)
     shutil.copytree(BASE / "web", root / "web")
     with socket.socket() as probe:
